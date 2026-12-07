@@ -13,12 +13,54 @@ from typing import Any
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from pydantic import BaseModel, Field
 
-from agent.schemas import EvaluatedInvariant, InvariantPlan, TriageSummary
+from agent.schemas import (
+    ActorKind,
+    EvaluatedInvariant,
+    InvariantCategory,
+    InvariantPlan,
+    InvariantSpec,
+    ProbeKind,
+    SeverityLevel,
+    TriageSummary,
+)
 
 load_dotenv()
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+
+class _HeaderKV(BaseModel):
+    key: str
+    value: str
+
+
+class _GeminiInvariantItem(BaseModel):
+    """Gemini Developer API compatible schema (no free-form dict / additionalProperties)."""
+
+    invariant_id: str
+    title: str
+    category: InvariantCategory
+    severity: SeverityLevel
+    description: str
+    probe_kind: ProbeKind
+    method: str
+    path: str
+    auth_actor: ActorKind = "alice"
+    json_body_json: str | None = Field(
+        default=None,
+        description='JSON-encoded request body string (e.g. \'{"to_user_id": 2, "amount": -10000, "memo": "neg"}\') or null',
+    )
+    extra_headers: list[_HeaderKV] = Field(default_factory=list)
+    expected_status_codes: list[int]
+    burst_count: int = 1
+    expected_sender_balance_after: int | None = None
+
+
+class _GeminiInvariantPlan(BaseModel):
+    target_summary: str
+    invariants: list[_GeminiInvariantItem]
 
 
 def get_gemini_api_key() -> str | None:
@@ -79,7 +121,9 @@ class GeminiQAClient:
             "     Idempotency-Key header -> probe_kind='concurrent_idempotency', expected [200], expected_sender_balance_after=80000)\n"
             "   - OWASP_API4_RATE_LIMIT (POST /api/auth/login with bad password, burst_count=6 -> probe_kind='rate_limit_burst', expected [429])\n"
             "   - INPUT_VALIDATION (POST /api/transfers with XSS memo '<script>alert(1)</script>' -> expected [400])\n"
-            "3. Keep IDs uppercase with hyphens (e.g. INV-IDOR-WALLET).\n\n"
+            "3. Keep IDs uppercase with hyphens (e.g. INV-IDOR-WALLET). "
+            "Put request JSON body as a valid JSON string inside `json_body_json` (or null for GET), "
+            "and headers as `extra_headers: [{\"key\": \"Idempotency-Key\", \"value\": \"...\"}]`.\n\n"
             f"OpenAPI Paths JSON:\n{json.dumps(compact_paths, ensure_ascii=False)}"
         )
 
@@ -89,12 +133,48 @@ class GeminiQAClient:
             config=types.GenerateContentConfig(
                 temperature=0.1,
                 response_mime_type="application/json",
-                response_schema=InvariantPlan,
+                response_schema=_GeminiInvariantPlan,
             ),
         )
-        if response.parsed is not None and isinstance(response.parsed, InvariantPlan):
-            return response.parsed
-        return InvariantPlan.model_validate_json(response.text)
+        raw_plan = (
+            response.parsed
+            if isinstance(response.parsed, _GeminiInvariantPlan)
+            else _GeminiInvariantPlan.model_validate_json(response.text)
+        )
+
+        converted: list[InvariantSpec] = []
+        for item in raw_plan.invariants:
+            parsed_body: dict[str, Any] | None = None
+            if item.json_body_json:
+                try:
+                    loaded = json.loads(item.json_body_json)
+                    if isinstance(loaded, dict):
+                        parsed_body = loaded
+                except Exception:
+                    parsed_body = None
+            headers_dict = {kv.key: kv.value for kv in item.extra_headers if kv.key}
+            method_upper = item.method.upper()
+            if method_upper not in {"GET", "POST", "PUT", "DELETE"}:
+                continue
+            converted.append(
+                InvariantSpec(
+                    invariant_id=item.invariant_id,
+                    title=item.title,
+                    category=item.category,
+                    severity=item.severity,
+                    description=item.description,
+                    probe_kind=item.probe_kind,
+                    method=method_upper,  # type: ignore[arg-type]
+                    path=item.path,
+                    auth_actor=item.auth_actor,
+                    json_body=parsed_body,
+                    extra_headers=headers_dict,
+                    expected_status_codes=item.expected_status_codes,
+                    burst_count=max(1, min(item.burst_count, 20)),
+                    expected_sender_balance_after=item.expected_sender_balance_after,
+                )
+            )
+        return InvariantPlan(target_summary=raw_plan.target_summary, invariants=converted)
 
     def triage_findings(self, findings: list[EvaluatedInvariant]) -> TriageSummary:
         """Produce an evidence-grounded executive triage & remediation report."""
