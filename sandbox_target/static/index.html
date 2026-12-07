@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisQA Sandbox — Mini FinTech Portal</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 920px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; background: #0ea5e922; color: var(--accent); border: 1px solid var(--accent); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    h1 { font-size: 22px; margin: 0; }
+    h2 { font-size: 16px; margin: 0 0 12px; color: var(--accent); }
+    label { display: block; font-size: 13px; color: var(--muted); margin-top: 10px; }
+    input, select { width: 100%; padding: 9px 10px; margin-top: 4px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); }
+    button { margin-top: 12px; padding: 9px 14px; border-radius: 8px; border: none; background: var(--accent); color: #0f172a; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #334155; color: var(--text); }
+    .status { margin-top: 10px; font-size: 13px; min-height: 20px; white-space: pre-wrap; word-break: break-word; }
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--err); }
+    .balance { font-size: 28px; font-weight: 700; margin: 8px 0; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AegisQA FinTech Sandbox</h1>
+      <div>
+        <span id="mode-badge" data-testid="mode-badge" class="badge">mode: loading...</span>
+        <button id="logout-btn" data-testid="logout-btn" class="secondary hidden" style="margin-top:0;margin-left:8px;">Logout</button>
+      </div>
+    </header>
+
+    <section id="login-section" class="card" style="max-width: 440px;">
+      <h2>Sign In</h2>
+      <p style="font-size:12px;color:var(--muted);margin:0;">Demo accounts: alice / AlicePass123!, bob / BobPass123!, admin / AdminPass123!</p>
+      <label for="username">Username</label>
+      <input id="username" data-testid="login-username" type="text" placeholder="alice" />
+      <label for="password">Password</label>
+      <input id="password" data-testid="login-password" type="password" placeholder="AlicePass123!" />
+      <button id="login-submit" data-testid="login-submit">Login</button>
+      <div id="login-status" data-testid="login-status" class="status"></div>
+    </section>
+
+    <section id="dashboard-section" class="grid hidden">
+      <div class="card">
+        <h2>My Wallet</h2>
+        <div style="font-size:13px;color:var(--muted);">Logged in as <strong id="profile-name" data-testid="profile-name">-</strong> (<span id="profile-role" data-testid="profile-role">-</span>)</div>
+        <div class="balance"><span id="wallet-balance" data-testid="wallet-balance">0</span> KRW</div>
+        <button id="refresh-balance-btn" data-testid="refresh-balance-btn" class="secondary">Refresh Balance</button>
+      </div>
+
+      <div class="card">
+        <h2>Transfer Funds</h2>
+        <label for="transfer-to">Recipient User ID (1=alice, 2=bob)</label>
+        <input id="transfer-to" data-testid="transfer-to" type="number" value="2" />
+        <label for="transfer-amount">Amount (KRW)</label>
+        <input id="transfer-amount" data-testid="transfer-amount" type="number" value="1000" />
+        <label for="transfer-memo">Memo</label>
+        <input id="transfer-memo" data-testid="transfer-memo" type="text" placeholder="Lunch split" />
+        <label for="transfer-idempotency">Idempotency-Key (optional)</label>
+        <input id="transfer-idempotency" data-testid="transfer-idempotency" type="text" placeholder="tx-unique-001" />
+        <button id="transfer-submit" data-testid="transfer-submit">Send Transfer</button>
+        <div id="transfer-status" data-testid="transfer-status" class="status"></div>
+      </div>
+
+      <div class="card">
+        <h2>Order Lookup (IDOR Check)</h2>
+        <label for="lookup-order-id">Order ID (101=alice, 102=bob)</label>
+        <input id="lookup-order-id" data-testid="lookup-order-id" type="number" value="101" />
+        <button id="lookup-order-btn" data-testid="lookup-order-btn">Fetch Order</button>
+        <div id="lookup-order-result" data-testid="lookup-order-result" class="status"></div>
+      </div>
+
+      <div class="card">
+        <h2>Admin Audit Logs (BFLA Check)</h2>
+        <button id="admin-logs-btn" data-testid="admin-logs-btn">Fetch Admin Logs</button>
+        <div id="admin-logs-result" data-testid="admin-logs-result" class="status"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let authToken = null;
+
+    async function loadHealth() {
+      const res = await fetch('/health');
+      const data = await res.json();
+      document.getElementById('mode-badge').textContent = `mode: ${data.bug_mode}`;
+    }
+
+    async function refreshProfile() {
+      const res = await fetch('/api/me', { headers: { Authorization: `Bearer ${authToken}` } });
+      if (!res.ok) return;
+      const me = await res.json();
+      document.getElementById('profile-name').textContent = me.username;
+      document.getElementById('profile-role').textContent = me.role;
+      document.getElementById('wallet-balance').textContent = me.balance.toLocaleString();
+    }
+
+    document.getElementById('login-submit').addEventListener('click', async () => {
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+      const statusEl = document.getElementById('login-status');
+      statusEl.textContent = '';
+      statusEl.className = 'status';
+
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        statusEl.textContent = `Error ${res.status}: ${data.detail || 'Login failed'}`;
+        statusEl.className = 'status err';
+        return;
+      }
+      authToken = data.access_token;
+      document.getElementById('login-section').classList.add('hidden');
+      document.getElementById('dashboard-section').classList.remove('hidden');
+      document.getElementById('logout-btn').classList.remove('hidden');
+      await refreshProfile();
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      authToken = null;
+      document.getElementById('login-section').classList.remove('hidden');
+      document.getElementById('dashboard-section').classList.add('hidden');
+      document.getElementById('logout-btn').classList.add('hidden');
+      document.getElementById('login-status').textContent = 'Logged out';
+    });
+
+    document.getElementById('refresh-balance-btn').addEventListener('click', refreshProfile);
+
+    document.getElementById('transfer-submit').addEventListener('click', async () => {
+      const statusEl = document.getElementById('transfer-status');
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      };
+      const idem = document.getElementById('transfer-idempotency').value.trim();
+      if (idem) headers['Idempotency-Key'] = idem;
+
+      const res = await fetch('/api/transfers', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          to_user_id: Number(document.getElementById('transfer-to').value),
+          amount: Number(document.getElementById('transfer-amount').value),
+          memo: document.getElementById('transfer-memo').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        statusEl.textContent = `Error ${res.status}: ${data.detail || 'Transfer failed'}`;
+        statusEl.className = 'status err';
+        return;
+      }
+      statusEl.textContent = `Success ${data.transfer_id} (replayed=${data.replayed})`;
+      statusEl.className = 'status ok';
+      await refreshProfile();
+    });
+
+    document.getElementById('lookup-order-btn').addEventListener('click', async () => {
+      const id = document.getElementById('lookup-order-id').value;
+      const out = document.getElementById('lookup-order-result');
+      const res = await fetch(`/api/orders/${id}`, {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        out.textContent = `Denied ${res.status}: ${data.detail}`;
+        out.className = 'status err';
+        return;
+      }
+      out.textContent = `Order #${data.order_id}: ${data.item_name} (${data.amount} KRW)`;
+      out.className = 'status ok';
+    });
+
+    document.getElementById('admin-logs-btn').addEventListener('click', async () => {
+      const out = document.getElementById('admin-logs-result');
+      const res = await fetch('/api/admin/audit-logs', {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        out.textContent = `Denied ${res.status}: ${data.detail}`;
+        out.className = 'status err';
+        return;
+      }
+      out.textContent = `Loaded ${data.length} audit log(s)`;
+      out.className = 'status ok';
+    });
+
+    loadHealth();
+  </script>
+</body>
+</html>

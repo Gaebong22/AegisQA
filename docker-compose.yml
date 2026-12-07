@@ -1,0 +1,39 @@
+services:
+  aegisqa-studio:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - AEGIS_MAX_DAILY_LLM_CALLS=20
+      - AEGIS_IP_RUN_LIMIT=15
+    ports:
+      - "8080:8080"
+
+  sandbox-patched:
+    build: .
+    command: ["uvicorn", "sandbox_target.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      - AEGIS_BUG_MODE=patched
+    ports:
+      - "8000:8000"
+
+  sandbox-vulnerable:
+    build: .
+    command: ["uvicorn", "sandbox_target.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      - AEGIS_BUG_MODE=vulnerable
+    ports:
+      - "8001:8000"
+
+  qa-runner:
+    build: .
+    environment:
+      - AEGIS_BUG_MODE=patched
+    command: >
+      sh -c "pytest tests/api tests/security tests/agent tests/web -v &&
+      python -m engine.policy_verifier
+      --policy security_samples/firewall_policy.yaml
+      --ufw security_samples/sample_ufw.log
+      --eve security_samples/sample_suricata_eve.jsonl
+      --out-dir reports"

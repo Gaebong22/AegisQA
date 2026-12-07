@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisQA Studio — AI QA &amp; Security Regression Platform</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-2: #111c33;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --emerald: #22c55e;
+      --amber: #f59e0b;
+      --crimson: #ef4444;
+      --purple: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #0c1f3a 0%, var(--bg) 45%);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+    }
+    .shell { max-width: 1280px; margin: 0 auto; padding: 24px 20px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      display: grid; place-items: center; font-weight: 800; color: #070b14; font-size: 16px;
+    }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.ok { border-color: #22c55e55; color: var(--emerald); background: #22c55e14; }
+    .pill.info { border-color: #38bdf855; color: var(--cyan); background: #38bdf814; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #0ea5e922; border-color: var(--cyan); color: var(--text);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px; margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 15px; color: var(--cyan); }
+    .card h3 { margin: 0 0 8px; font-size: 14px; color: var(--text); }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 5px; min-width: 220px; flex: 1; }
+    .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    select, input, textarea {
+      background: #070b14; color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 9px 11px; font-size: 13px; font-family: var(--sans);
+    }
+    textarea { font-family: var(--mono); font-size: 12px; min-height: 175px; resize: vertical; }
+
+    .btn {
+      padding: 10px 16px; border-radius: 9px; border: none; font-weight: 700; font-size: 13px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      background: var(--cyan); color: #070b14;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn.secondary { background: #1e293b; color: var(--text); border: 1px solid #334155; }
+    .btn.emerald { background: var(--emerald); color: #052e16; }
+    .btn.danger { background: #ef444422; color: #fca5a5; border: 1px solid #ef444455; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    }
+    .kpi .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi .val { font-size: 24px; font-weight: 800; margin-top: 4px; }
+    .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .terminal {
+      background: #030712; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; font-family: var(--mono); font-size: 12px; color: #cbd5e1;
+      height: 190px; overflow-y: auto; white-space: pre-wrap; line-height: 1.5;
+    }
+    .codebox {
+      background: #030712; border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; font-family: var(--mono); font-size: 12px; color: #e2e8f0;
+      max-height: 360px; overflow: auto; white-space: pre; line-height: 1.45;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .b-crit { background: #ef444425; color: #fca5a5; border: 1px solid #ef444466; }
+    .b-high { background: #f59e0b25; color: #fcd34d; border: 1px solid #f59e0b66; }
+    .b-med  { background: #38bdf825; color: #7dd3fc; border: 1px solid #38bdf866; }
+    .b-pass { background: #22c55e25; color: #86efac; border: 1px solid #22c55e66; }
+    .b-fail { background: #ef444430; color: #fecaca; border: 1px solid #ef444477; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .banner {
+      padding: 12px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; margin-bottom: 14px;
+    }
+    .banner.pass { background: #22c55e1a; border: 1px solid #22c55e66; color: #86efac; }
+    .banner.fail { background: #ef44441a; border: 1px solid #ef444466; color: #fca5a5; }
+    .banner.info { background: #38bdf818; border: 1px solid #38bdf855; color: #bae6fd; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <div class="logo">AQ</div>
+        <div>
+          <h1>AegisQA Studio</h1>
+          <p>Auto-Crystallizing Agentic QA &amp; Security Regression Platform</p>
+        </div>
+      </div>
+      <div class="pills">
+        <span id="pill-llm" data-testid="pill-llm" class="pill info">Model: loading...</span>
+        <span id="pill-cost" data-testid="pill-cost" class="pill ok">Cost Guard: $0.00</span>
+        <span id="pill-ssrf" data-testid="pill-ssrf" class="pill ok">SSRF Guard: Active</span>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="mode-a" data-testid="tab-mode-a">Mode A: AI Red-Team &amp; Auto-Crystallizer</button>
+      <button class="tab-btn" data-tab="mode-b" data-testid="tab-mode-b">Mode B: Firewall &amp; Suricata Policy QA</button>
+      <button class="tab-btn" data-tab="security" data-testid="tab-security">Security-by-Design &amp; Zero-Cost Guard</button>
+    </nav>
+
+    <!-- TAB 1: MODE A -->
+    <section id="panel-mode-a" class="tab-panel active">
+      <div class="card">
+        <h2>1-Click Live Demo — Dual-Brain Discovery &amp; Auto-Crystallization</h2>
+        <div class="controls">
+          <div class="field">
+            <label for="target-preset">Sandbox Target (SSRF Allowlisted)</label>
+            <select id="target-preset" data-testid="target-preset">
+              <option value="vulnerable">Built-in Vulnerable FinTech Sandbox (6+ Seeded Defects)</option>
+              <option value="patched">Built-in Patched FinTech Sandbox (0 Defects Baseline)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="provider-select">Reasoning Provider</label>
+            <select id="provider-select" data-testid="provider-select">
+              <option value="auto">Auto (Gemini Free Tier if key set, else $0 Deterministic)</option>
+              <option value="mock">Deterministic $0 Engine (No API Key / Offline)</option>
+              <option value="gemini">Gemini API (gemini-3.5-flash-lite — requires .env key)</option>
+            </select>
+          </div>
+          <div>
+            <button id="run-mode-a-btn" data-testid="run-mode-a-btn" class="btn">Run Discovery &amp; Crystallize</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="label">Compiled Invariants</div><div class="val" id="kpi-total" data-testid="kpi-total">0</div></div>
+        <div class="kpi"><div class="label">Confirmed (3/3 Repro)</div><div class="val" id="kpi-confirmed" data-testid="kpi-confirmed" style="color:var(--crimson);">0</div></div>
+        <div class="kpi"><div class="label">Flaky Rejected</div><div class="val" id="kpi-flaky" data-testid="kpi-flaky" style="color:var(--amber);">0</div></div>
+        <div class="kpi"><div class="label">Crystallized Pytest</div><div class="val" id="kpi-crystallized" data-testid="kpi-crystallized" style="color:var(--cyan);">0</div></div>
+        <div class="kpi"><div class="label">Estimated Run Cost</div><div class="val" id="kpi-cost" data-testid="kpi-cost" style="color:var(--emerald);font-size:18px;">$0.00</div><div class="sub" id="kpi-cost-sub">Zero-Cost Guard Active</div></div>
+      </div>
+
+      <div id="triage-banner" data-testid="triage-banner" class="banner info hidden"></div>
+
+      <div class="card">
+        <h2>Real-Time Agent Stream (SSE)</h2>
+        <div id="sse-log" data-testid="sse-log" class="terminal">Ready. Click "Run Discovery &amp; Crystallize" to start live exploration and 3x reproducibility verification...</div>
+      </div>
+
+      <div class="card">
+        <h2>Evaluated Security &amp; FinTech Invariants</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Category</th><th>Severity</th><th>Status</th><th>Repro</th><th>Observed Evidence</th></tr>
+            </thead>
+            <tbody id="findings-tbody" data-testid="findings-tbody">
+              <tr><td colspan="6" style="color:var(--muted);">No run executed yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="crystallized-card" class="card hidden" data-testid="crystallized-card">
+        <h2>Auto-Crystallized Zero-LLM Pytest Suite (AST Verified)</h2>
+        <div class="btn-row" style="margin-top:0;margin-bottom:12px;">
+          <button id="verify-bidirectional-btn" data-testid="verify-bidirectional-btn" class="btn emerald">Verify Bidirectional (Vuln vs Patched)</button>
+          <a id="dl-pytest" class="btn secondary" href="#" download>Download .py</a>
+          <a id="dl-ci" class="btn secondary" href="#" download>Download GitHub Actions YAML</a>
+          <a id="dl-report" class="btn secondary" href="#" download>Download Triage Report (.md)</a>
+        </div>
+        <div id="bidirectional-result" data-testid="bidirectional-result" class="hidden" style="margin-bottom:12px;"></div>
+        <div id="crystallized-code" data-testid="crystallized-code" class="codebox"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MODE B -->
+    <section id="panel-mode-b" class="tab-panel">
+      <div class="card">
+        <h2>Mode B — Firewall Policy &amp; Suricata IDS Log Regression QA</h2>
+        <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">
+          Validates L3/L4 firewall ALLOW/BLOCK invariants against UFW logs and computes Suricata IDS TP/FP/FN, Precision, and Recall.
+        </p>
+        <div class="btn-row" style="margin-top:0;margin-bottom:14px;">
+          <button id="mode-b-load-clean" data-testid="mode-b-load-clean" class="btn secondary">Load Clean Baseline (PASS)</button>
+          <button id="mode-b-load-regression" data-testid="mode-b-load-regression" class="btn danger">Inject Policy &amp; IDS Regression (FAIL)</button>
+          <button id="mode-b-run-btn" data-testid="mode-b-run-btn" class="btn">Run Mode B Policy Gate</button>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label for="mb-policy">Firewall &amp; IDS Policy (YAML)</label>
+            <textarea id="mb-policy" data-testid="mb-policy"></textarea>
+          </div>
+          <div class="field">
+            <label for="mb-ufw">UFW Firewall Log</label>
+            <textarea id="mb-ufw" data-testid="mb-ufw"></textarea>
+          </div>
+          <div class="field">
+            <label for="mb-eve">Suricata EVE JSONL</label>
+            <textarea id="mb-eve" data-testid="mb-eve"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div id="mode-b-results" data-testid="mode-b-results" class="card hidden">
+        <div id="mode-b-banner" data-testid="mode-b-banner" class="banner"></div>
+        <div class="kpis">
+          <div class="kpi"><div class="label">True Positives</div><div class="val" id="mb-tp" style="color:var(--emerald);">0</div></div>
+          <div class="kpi"><div class="label">False Positives</div><div class="val" id="mb-fp" style="color:var(--amber);">0</div></div>
+          <div class="kpi"><div class="label">False Negatives</div><div class="val" id="mb-fn" style="color:var(--crimson);">0</div></div>
+          <div class="kpi"><div class="label">Precision</div><div class="val" id="mb-prec">0.00</div></div>
+          <div class="kpi"><div class="label">Recall</div><div class="val" id="mb-rec">0.00</div></div>
+        </div>
+        <div id="mb-violations" data-testid="mb-violations" style="margin-bottom:12px;"></div>
+        <table>
+          <thead><tr><th>SID</th><th>Signature</th><th>Expected TP</th><th>Observed TP</th><th>FP</th><th>FN</th><th>Gate</th></tr></thead>
+          <tbody id="mb-sid-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: SECURITY & COST GUARD -->
+    <section id="panel-security" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Security-by-Design — Live SSRF Allowlist Tester</h2>
+          <p style="font-size:13px;color:var(--muted);margin:0 0 10px;">
+            Active probing is strictly restricted to loopback/allowlisted hosts. Cloud metadata endpoints (169.254.169.254) and arbitrary external sites are blocked.
+          </p>
+          <div class="field">
+            <label for="ssrf-url-input">Target URL to Test</label>
+            <input id="ssrf-url-input" data-testid="ssrf-url-input" type="text" value="http://169.254.169.254/latest/meta-data" />
+          </div>
+          <div class="btn-row">
+            <button id="ssrf-test-btn" data-testid="ssrf-test-btn" class="btn">Check SSRF Guard</button>
+            <button class="btn secondary ssrf-preset" data-url="http://169.254.169.254/latest/meta-data">AWS Metadata</button>
+            <button class="btn secondary ssrf-preset" data-url="https://example.com/api">External Site</button>
+            <button class="btn secondary ssrf-preset" data-url="http://127.0.0.1:8000">Allowed Localhost</button>
+          </div>
+          <div id="ssrf-result" data-testid="ssrf-result" class="banner info hidden" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>Zero-Cost Budget Guard &amp; Free Gemini API Setup</h2>
+          <div id="cost-guard-details" data-testid="cost-guard-details" class="terminal" style="height:150px;">Loading telemetry...</div>
+          <h3 style="margin-top:14px;">How to Enable Google AI Studio Free Tier ($0)</h3>
+          <ol style="font-size:13px;color:var(--muted);padding-left:18px;line-height:1.6;">
+            <li>Get a free API key at <code>aistudio.google.com/apikey</code> (no credit card required).</li>
+            <li>Create <code>.env</code> in <code>AegisQA/</code> with <code>GEMINI_API_KEY=...</code> and <code>GEMINI_MODEL=gemini-3.5-flash-lite</code>.</li>
+            <li>Restart <code>uvicorn web_app.server:app --port 8080</code>. Daily budget guard caps calls automatically so surprise bills cannot happen.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let currentRunId = null;
+    let modeBPresetsCache = null;
+
+    function sevBadge(sev) {
+      if (sev === 'CRITICAL') return `<span class="badge b-crit">${sev}</span>`;
+      if (sev === 'HIGH') return `<span class="badge b-high">${sev}</span>`;
+      return `<span class="badge b-med">${sev}</span>`;
+    }
+    function statusBadge(st) {
+      if (st === 'CONFIRMED') return `<span class="badge b-fail">CONFIRMED</span>`;
+      if (st === 'PASSED') return `<span class="badge b-pass">PASSED</span>`;
+      return `<span class="badge b-high">${st}</span>`;
+    }
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    async function refreshStatus() {
+      const res = await fetch('/api/system/status');
+      const data = await res.json();
+      const keySet = data.gemini.api_key_configured;
+      document.getElementById('pill-llm').textContent = keySet
+        ? `Gemini Active: ${data.gemini.active_model}`
+        : `Zero-Cost Mode ($0 Deterministic)`;
+      document.getElementById('pill-cost').textContent =
+        `Daily LLM Cap: ${data.cost_guard.remaining_daily_llm_calls}/${data.cost_guard.max_daily_llm_calls} left`;
+      document.getElementById('cost-guard-details').textContent = JSON.stringify(data, null, 2);
+    }
+
+    // Mode A SSE Runner
+    document.getElementById('run-mode-a-btn').addEventListener('click', () => {
+      const btn = document.getElementById('run-mode-a-btn');
+      const targetPreset = document.getElementById('target-preset').value;
+      const provider = document.getElementById('provider-select').value;
+      const logEl = document.getElementById('sse-log');
+      const tbody = document.getElementById('findings-tbody');
+      const banner = document.getElementById('triage-banner');
+
+      btn.disabled = true;
+      logEl.textContent = '';
+      tbody.innerHTML = '';
+      banner.classList.add('hidden');
+      document.getElementById('crystallized-card').classList.add('hidden');
+      document.getElementById('bidirectional-result').classList.add('hidden');
+
+      let totalSeen = 0;
+      let confirmedSeen = 0;
+      let flakySeen = 0;
+
+      const url = `/api/runs/mode-a/stream?target_preset=${encodeURIComponent(targetPreset)}&provider=${encodeURIComponent(provider)}`;
+      const es = new EventSource(url);
+
+      es.addEventListener('log', (e) => {
+        const d = JSON.parse(e.data);
+        logEl.textContent += `[Step ${d.step}] ${d.message}\n`;
+        logEl.scrollTop = logEl.scrollHeight;
+      });
+
+      es.addEventListener('finding', (e) => {
+        const d = JSON.parse(e.data);
+        totalSeen += 1;
+        if (d.status === 'CONFIRMED') confirmedSeen += 1;
+        if (d.status === 'FLAKY_REJECTED') flakySeen += 1;
+        document.getElementById('kpi-total').textContent = totalSeen;
+        document.getElementById('kpi-confirmed').textContent = confirmedSeen;
+        document.getElementById('kpi-flaky').textContent = flakySeen;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><code>${d.invariant_id}</code></td>
+          <td><code>${d.category}</code></td>
+          <td>${sevBadge(d.severity)}</td>
+          <td>${statusBadge(d.status)}</td>
+          <td><code>${d.repro}</code></td>
+          <td style="color:var(--muted);">${d.evidence}</td>
+        `;
+        tbody.appendChild(tr);
+        logEl.textContent += `  -> ${d.invariant_id}: ${d.status} (${d.repro})\n`;
+        logEl.scrollTop = logEl.scrollHeight;
+      });
+
+      es.addEventListener('complete', (e) => {
+        const d = JSON.parse(e.data);
+        es.close();
+        btn.disabled = false;
+        currentRunId = d.run_id;
+
+        document.getElementById('kpi-total').textContent = d.counts.total_invariants;
+        document.getElementById('kpi-confirmed').textContent = d.counts.confirmed;
+        document.getElementById('kpi-flaky').textContent = d.counts.flaky_rejected;
+        document.getElementById('kpi-crystallized').textContent = d.counts.crystallized_tests;
+        document.getElementById('kpi-cost').textContent = '$0.00';
+        document.getElementById('kpi-cost-sub').textContent = d.cost_note;
+
+        banner.className = 'banner ' + (d.counts.confirmed > 0 ? 'fail' : 'pass');
+        banner.textContent = `[Risk: ${d.overall_risk}] ${d.executive_summary}`;
+        banner.classList.remove('hidden');
+
+        document.getElementById('crystallized-code').textContent = d.crystallized_code;
+        document.getElementById('dl-pytest').href = `/api/runs/${d.run_id}/download/pytest`;
+        document.getElementById('dl-ci').href = `/api/runs/${d.run_id}/download/ci-yaml`;
+        document.getElementById('dl-report').href = `/api/runs/${d.run_id}/download/report`;
+        document.getElementById('crystallized-card').classList.remove('hidden');
+
+        logEl.textContent += `[DONE] Run ${d.run_id} completed via ${d.compiler_provider}. Crystallized ${d.counts.crystallized_tests} zero-LLM pytest test(s).\n`;
+        refreshStatus();
+      });
+
+      es.addEventListener('error', (e) => {
+        if (e.data) {
+          const d = JSON.parse(e.data);
+          logEl.textContent += `[ERROR] ${d.message}\n`;
+          banner.className = 'banner fail';
+          banner.textContent = d.message;
+          banner.classList.remove('hidden');
+        }
+        es.close();
+        btn.disabled = false;
+      });
+    });
+
+    // Bidirectional Verification
+    document.getElementById('verify-bidirectional-btn').addEventListener('click', async () => {
+      if (!currentRunId) return;
+      const btn = document.getElementById('verify-bidirectional-btn');
+      const box = document.getElementById('bidirectional-result');
+      btn.disabled = true;
+      box.className = 'banner info';
+      box.textContent = 'Running auto-crystallized zero-LLM pytest against BOTH Vulnerable and Patched sandboxes...';
+      box.classList.remove('hidden');
+
+      const res = await fetch(`/api/runs/${currentRunId}/verify-crystallized`, { method: 'POST' });
+      const d = await res.json();
+      btn.disabled = false;
+
+      const vulnOk = d.vulnerable_run.defects_caught;
+      const patchOk = d.patched_run.all_passed;
+      box.className = 'banner ' + (vulnOk && patchOk ? 'pass' : 'fail');
+      box.innerHTML = `
+        <strong>Bidirectional Proof:</strong>
+        Vulnerable Target = ${vulnOk ? 'Defects Caught (Exit ' + d.vulnerable_run.exit_code + ')' : 'Missed!'} |
+        Patched Target = ${patchOk ? '100% PASS / 0 FP (Exit 0)' : 'Failed!'}
+      `;
+    });
+
+    // Mode B Presets & Runner
+    async function loadModeBPresets() {
+      const res = await fetch('/api/mode-b/presets');
+      modeBPresetsCache = await res.json();
+      applyModeBPreset('clean');
+    }
+    function applyModeBPreset(name) {
+      if (!modeBPresetsCache) return;
+      const p = modeBPresetsCache[name];
+      document.getElementById('mb-policy').value = p.policy_yaml;
+      document.getElementById('mb-ufw').value = p.ufw_log;
+      document.getElementById('mb-eve').value = p.suricata_eve_jsonl;
+    }
+    document.getElementById('mode-b-load-clean').addEventListener('click', () => applyModeBPreset('clean'));
+    document.getElementById('mode-b-load-regression').addEventListener('click', () => applyModeBPreset('regression'));
+
+    document.getElementById('mode-b-run-btn').addEventListener('click', async () => {
+      const res = await fetch('/api/runs/mode-b/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          policy_yaml: document.getElementById('mb-policy').value,
+          ufw_log: document.getElementById('mb-ufw').value,
+          suricata_eve_jsonl: document.getElementById('mb-eve').value,
+        }),
+      });
+      const d = await res.json();
+      const panel = document.getElementById('mode-b-results');
+      const banner = document.getElementById('mode-b-banner');
+      panel.classList.remove('hidden');
+
+      banner.className = 'banner ' + (d.gate_passed ? 'pass' : 'fail');
+      banner.textContent = d.gate_passed
+        ? `MODE B QA GATE: PASS — Zero firewall violations, Precision=${d.ids_summary.precision}, Recall=${d.ids_summary.recall}`
+        : `MODE B QA GATE: FAIL — Violations=${d.firewall_summary.security_violations.length}, FP=${d.ids_summary.total_fp}, FN=${d.ids_summary.total_fn}`;
+
+      document.getElementById('mb-tp').textContent = d.ids_summary.total_tp;
+      document.getElementById('mb-fp').textContent = d.ids_summary.total_fp;
+      document.getElementById('mb-fn').textContent = d.ids_summary.total_fn;
+      document.getElementById('mb-prec').textContent = d.ids_summary.precision.toFixed(4);
+      document.getElementById('mb-rec').textContent = d.ids_summary.recall.toFixed(4);
+
+      const violEl = document.getElementById('mb-violations');
+      const vList = d.firewall_summary.security_violations;
+      violEl.innerHTML = vList.length
+        ? vList.map(v => `<div class="banner fail">[SECURITY VIOLATION] ${v.rule_id}: ${v.detail}</div>`).join('')
+        : '';
+
+      const tbody = document.getElementById('mb-sid-tbody');
+      tbody.innerHTML = d.ids_summary.signatures.map(s => `
+        <tr>
+          <td><code>${s.sid}</code></td>
+          <td>${s.name}</td>
+          <td>${s.expected_tp}</td>
+          <td>${s.observed_tp}</td>
+          <td>${s.observed_fp}</td>
+          <td>${s.missed_fn}</td>
+          <td>${s.passed ? '<span class="badge b-pass">PASS</span>' : '<span class="badge b-fail">FAIL</span>'}</td>
+        </tr>
+      `).join('');
+    });
+
+    // SSRF Guard Tester
+    document.querySelectorAll('.ssrf-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('ssrf-url-input').value = btn.dataset.url;
+      });
+    });
+    document.getElementById('ssrf-test-btn').addEventListener('click', async () => {
+      const url = document.getElementById('ssrf-url-input').value;
+      const res = await fetch('/api/security/ssrf-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      const d = await res.json();
+      const el = document.getElementById('ssrf-result');
+      el.className = 'banner ' + (d.allowed ? 'pass' : 'fail');
+      el.textContent = d.allowed
+        ? `ALLOWED: ${d.normalized_url} — ${d.reason}`
+        : `BLOCKED BY SSRF GUARD: ${d.reason}`;
+      el.classList.remove('hidden');
+    });
+
+    refreshStatus();
+    loadModeBPresets();
+  </script>
+</body>
+</html>

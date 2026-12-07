@@ -1,0 +1,13 @@
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "functional: Baseline functional API verification tests",
+    "security: OWASP API and security policy verification tests",
+    "fintech: Financial conservation, boundary, idempotency, and concurrency invariant tests",
+    "policy: Mode B firewall and Suricata IDS log regression tests",
+    "e2e: Playwright browser end-to-end tests",
+    "agent: Phase 2 MCP, Gemini compiler, and Auto-Crystallizer tests",
+    "web: Phase 3 AegisQA Studio control plane and dashboard tests",
+]

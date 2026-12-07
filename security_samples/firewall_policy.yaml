@@ -1,0 +1,57 @@
+# Synthetic Security Policy Specification for AegisQA Mode B
+# 100% synthetic RFC1918 lab addresses — contains zero proprietary/private data.
+
+policy_version: "1.0.0"
+environment: "aegisqa-synthetic-gateway-lab"
+
+firewall_rules:
+  - rule_id: "FW-001"
+    description: "Allow authorized client SSH to app server"
+    src_ip: "10.10.10.10"
+    dst_ip: "10.20.20.10"
+    proto: "TCP"
+    dst_port: 22
+    expected_action: "ALLOW"
+
+  - rule_id: "FW-002"
+    description: "Block direct client forwarding to internal HTTP 8080"
+    src_ip: "10.10.10.10"
+    dst_ip: "10.20.20.10"
+    proto: "TCP"
+    dst_port: 8080
+    expected_action: "BLOCK"
+
+  - rule_id: "FW-003"
+    description: "Allow authorized HTTPS traffic to app server"
+    src_ip: "10.10.10.10"
+    dst_ip: "10.20.20.10"
+    proto: "TCP"
+    dst_port: 443
+    expected_action: "ALLOW"
+
+  - rule_id: "FW-004"
+    description: "Block unauthorized host SSH attempts"
+    src_ip: "10.10.10.99"
+    dst_ip: "10.20.20.10"
+    proto: "TCP"
+    dst_port: 22
+    expected_action: "BLOCK"
+
+ids_expectations:
+  - sid: 1000001
+    name: "AEGISQA ICMP Probe Detected"
+    expected_src_ip: "10.10.10.10"
+    expected_dst_ip: "10.20.20.10"
+    expected_true_positives: 4
+    max_false_positives: 0
+
+  - sid: 1000002
+    name: "AEGISQA HTTP Path Traversal Attempt"
+    expected_src_ip: "10.10.10.99"
+    expected_dst_ip: "10.20.20.10"
+    expected_true_positives: 2
+    max_false_positives: 0
+
+thresholds:
+  min_precision: 0.95
+  min_recall: 0.95

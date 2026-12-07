@@ -1,0 +1,65 @@
+name: AegisQA Phase 1 Quality & Security Gate
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  qa-security-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies and Playwright Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+
+      - name: Run API, FinTech Invariant, Security Policy, Phase 2 & Phase 3 Web tests (patched mode — expect 0 FP)
+        env:
+          AEGIS_BUG_MODE: patched
+        run: pytest tests/api tests/security tests/agent tests/web -v
+
+      - name: Run Mode B Security Policy & Suricata Log Verifier CLI
+        run: |
+          python -m engine.policy_verifier \
+            --policy security_samples/firewall_policy.yaml \
+            --ufw security_samples/sample_ufw.log \
+            --eve security_samples/sample_suricata_eve.jsonl \
+            --out-dir reports
+
+      - name: Run Playwright Web UI E2E tests (patched mode)
+        env:
+          AEGIS_BUG_MODE: patched
+        run: pytest tests/e2e -v
+
+      - name: Verify Defect Recall (vulnerable mode must FAIL security/fintech checks)
+        env:
+          AEGIS_BUG_MODE: vulnerable
+        run: |
+          set +e
+          pytest tests/api -m "security or fintech" -v
+          EXIT_CODE=$?
+          set -e
+          if [ "$EXIT_CODE" -eq 0 ]; then
+            echo "ERROR: Security/FinTech tests passed unexpectedly against vulnerable target!"
+            exit 1
+          fi
+          echo "Verified: Vulnerable target defects were successfully caught (exit code $EXIT_CODE)."
+
+      - name: Upload Mode B QA Gate Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegisqa-policy-reports
+          path: reports/
