@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from typing import Any
 
 from dotenv import load_dotenv
@@ -29,6 +30,7 @@ from agent.schemas import (
 load_dotenv()
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_GEMINI_MODELS = ("gemini-3.8-flash", "gemini-4-hydrogen")
 
 
 class _HeaderKV(BaseModel):
@@ -87,6 +89,38 @@ class GeminiQAClient:
         self.model = model or get_gemini_model()
         self.client = genai.Client(api_key=resolved_key)
 
+    def _generate_with_retry(self, contents: str, config: types.GenerateContentConfig) -> Any:
+        """Call Gemini API with exponential backoff and automatic fallback model on 503/429."""
+        candidate_models: list[str] = [self.model]
+        for fb in FALLBACK_GEMINI_MODELS:
+            if fb not in candidate_models:
+                candidate_models.append(fb)
+
+        last_exc: Exception | None = None
+        for idx, model_name in enumerate(candidate_models):
+            max_attempts = 2 if idx == 0 else 1
+            for attempt in range(max_attempts):
+                try:
+                    resp = self.client.models.generate_content(
+                        model=model_name,
+                        contents=contents,
+                        config=config,
+                    )
+                    self.model = model_name
+                    return resp
+                except Exception as exc:
+                    last_exc = exc
+                    msg = str(exc)
+                    is_transient = any(
+                        tok in msg for tok in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED")
+                    )
+                    if not is_transient:
+                        raise
+                    if attempt + 1 < max_attempts:
+                        time.sleep(1.5 * (attempt + 1))
+        assert last_exc is not None
+        raise last_exc
+
     def compile_invariants(self, openapi_spec: dict[str, Any]) -> InvariantPlan:
         """Compile concrete security & FinTech invariants directly from an OpenAPI schema."""
         compact_paths = {
@@ -127,8 +161,7 @@ class GeminiQAClient:
             f"OpenAPI Paths JSON:\n{json.dumps(compact_paths, ensure_ascii=False)}"
         )
 
-        response = self.client.models.generate_content(
-            model=self.model,
+        response = self._generate_with_retry(
             contents=prompt,
             config=types.GenerateContentConfig(
                 temperature=0.1,
@@ -211,8 +244,7 @@ class GeminiQAClient:
             f"Confirmed Findings JSON:\n{json.dumps(evidence_payload, ensure_ascii=False, indent=2)}"
         )
 
-        response = self.client.models.generate_content(
-            model=self.model,
+        response = self._generate_with_retry(
             contents=prompt,
             config=types.GenerateContentConfig(
                 temperature=0.2,

@@ -295,7 +295,22 @@ def create_web_app() -> FastAPI:
                         "message": f"[Spec-to-Invariant Compiler] Compiling security & FinTech invariants (provider={effective_provider})...",
                     },
                 )
-                plan, compiler_provider = compile_invariants(openapi_spec, provider=effective_provider)
+                try:
+                    plan, compiler_provider = compile_invariants(openapi_spec, provider=effective_provider)
+                except Exception as exc:
+                    if provider == "auto":
+                        yield _sse_event(
+                            "log",
+                            {
+                                "step": "2/5",
+                                "message": f"[Graceful Fallback] Gemini temporarily unavailable ({str(exc)[:100]}). Switching to $0 Deterministic Engine...",
+                            },
+                        )
+                        effective_provider = "mock"
+                        cost_note = "$0.00 (Auto-fallback: Gemini temporarily busy)"
+                        plan, compiler_provider = compile_invariants(openapi_spec, provider="mock")
+                    else:
+                        raise
                 yield _sse_event(
                     "log",
                     {
@@ -352,7 +367,20 @@ def create_web_app() -> FastAPI:
                         "message": "[AI Triage] Generating evidence-grounded remediation report...",
                     },
                 )
-                triage, triage_provider = generate_triage(evaluated, provider=effective_provider)
+                try:
+                    triage, triage_provider = generate_triage(evaluated, provider=effective_provider)
+                except Exception as exc:
+                    if provider == "auto":
+                        yield _sse_event(
+                            "log",
+                            {
+                                "step": "5/5",
+                                "message": f"[Graceful Fallback] Gemini triage busy ({str(exc)[:100]}). Using deterministic triage...",
+                            },
+                        )
+                        triage, triage_provider = generate_triage(evaluated, provider="mock")
+                    else:
+                        raise
                 json_path, md_path = write_discovery_reports(
                     target_url=target_url,
                     compiler_provider=compiler_provider,
